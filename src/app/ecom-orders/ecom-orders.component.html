@@ -47,7 +47,10 @@
         <div class="eo-card-left">
           <span class="eo-order-num">#{{ order.order_id }}</span>
           <span class="eo-status-badge" [style.background]="statusColor[order.status]">
-            {{ statusLabel[order.status] || order.status }}
+            {{ label(order) }}
+          </span>
+          <span class="eo-method" *ngIf="order.delivery_method" [class.pickup]="isPickup(order)">
+            {{ isCourier(order) ? '🚚 Courier' : '🏬 Pickup' }}
           </span>
         </div>
         <div class="eo-card-mid">
@@ -67,7 +70,7 @@
         <div class="eo-two-col">
           <!-- Delivery info -->
           <div class="eo-section">
-            <h4>Delivery Address</h4>
+            <h4>{{ isPickup(order) ? 'Customer (pickup from shop)' : 'Delivery Address' }}</h4>
             <p>{{ order.delivery_name }}</p>
             <p>{{ order.delivery_phone }} · {{ order.delivery_email }}</p>
             <p>{{ order.delivery_address }}</p>
@@ -91,12 +94,64 @@
                 </td>
                 <td class="eo-item-price">₹{{ item.total_price | number:'1.2-2' }}</td>
               </tr>
+              <tr class="eo-sub-row" *ngIf="order.delivery_method">
+                <td colspan="2">{{ isCourier(order) ? 'Courier (Delhivery) charged' : 'Pickup from shop' }}</td>
+                <td>{{ isCourier(order) ? '₹' + (order.delivery_charge | number:'1.2-2') : 'Free' }}</td>
+              </tr>
               <tr class="eo-total-row">
                 <td colspan="2">Total</td>
                 <td>₹{{ order.amount | number:'1.2-2' }}</td>
               </tr>
             </table>
           </div>
+        </div>
+
+        <!-- Delhivery -->
+        <div class="eo-courier" *ngIf="isCourier(order) && order.status !== 'CANCELLED'">
+          <h4>🚚 Delhivery</h4>
+
+          <ng-container *ngIf="canBook(order)">
+            <p class="eo-muted">Pack the order, check the weight, then book. Delhivery picks it up from the shop.</p>
+            <div class="eo-courier-form">
+              <label>Contents weight (g)
+                <input type="number" min="1" class="eo-input" [(ngModel)]="weightInput[order.order_id]"
+                       [placeholder]="plans[order.order_id]?.contentsGrams ?? 'auto'"></label>
+              <label>Cover
+                <select class="eo-input" [(ngModel)]="coverInput[order.order_id]">
+                  <option *ngFor="let c of plans[order.order_id]?.covers || []" [value]="c">{{ c }}</option>
+                </select></label>
+              <button class="btn btn-sm btn-secondary" (click)="loadPlan(order)">↻ Check</button>
+            </div>
+            <p class="eo-plan" *ngIf="plans[order.order_id] as p">
+              Parcel ≈ <b>{{ p.parcelGrams }} g</b> ({{ p.cover }} cover, chargeable {{ p.chargeableGrams }} g) ·
+              Delhivery cost <b>{{ p.estimatedCost != null ? '₹' + (p.estimatedCost | number:'1.0-2') : 'unknown' }}</b> ·
+              customer paid <b>₹{{ (p.chargedToCustomer || 0) | number:'1.0-2' }}</b>
+              <span class="eo-warn" *ngIf="!p.enabled"> · Delhivery is not set up yet</span>
+            </p>
+            <button class="btn btn-primary btn-sm" [disabled]="courierBusy === order.order_id" (click)="book(order)">
+              {{ courierBusy === order.order_id ? 'Booking…' : '📦 Book Delhivery' }}
+            </button>
+          </ng-container>
+
+          <ng-container *ngIf="order.awb">
+            <p><b>AWB {{ order.awb }}</b>
+              <span *ngIf="order.courier_status"> · {{ order.courier_status }}</span>
+              <span *ngIf="order.courier_location"> · {{ order.courier_location }}</span>
+              <span class="eo-muted" *ngIf="order.courier_status_at"> ({{ order.courier_status_at | date:'d MMM, h:mm a' }})</span>
+            </p>
+            <p class="eo-muted" *ngIf="order.ship_weight_grams">
+              Parcel {{ order.ship_weight_grams }} g<span *ngIf="order.courier_cost != null"> · Delhivery cost ₹{{ order.courier_cost | number:'1.0-2' }}</span>
+              · customer paid ₹{{ (order.delivery_charge || 0) | number:'1.0-2' }}
+            </p>
+            <div class="eo-actions">
+              <button class="btn btn-sm btn-primary" [disabled]="courierBusy === order.order_id" (click)="printLabel(order)">🖨 Print label</button>
+              <a class="btn btn-sm btn-secondary" *ngIf="order.tracking_url" [href]="order.tracking_url" target="_blank" rel="noopener">Track</a>
+              <button class="btn btn-sm btn-danger" *ngIf="order.status === 'SHIPPED'" [disabled]="courierBusy === order.order_id"
+                      (click)="cancelShipment(order)">Cancel shipment</button>
+            </div>
+          </ng-container>
+
+          <p class="eo-error" *ngIf="courierError[order.order_id]">{{ courierError[order.order_id] }}</p>
         </div>
 
         <!-- Admin notes -->
@@ -117,17 +172,17 @@
 
         <!-- Status actions -->
         <div class="eo-actions" *ngIf="order.status !== 'DELIVERED' && order.status !== 'CANCELLED'">
-          <button class="btn btn-primary btn-sm"
+          <button class="btn btn-primary btn-sm" *ngIf="nextLabel(order) as next"
                   [disabled]="updatingOrderId === order.order_id"
                   (click)="advanceStatus(order)">
-            {{ updatingOrderId === order.order_id ? '...' : '→ Mark as ' + (nextStatus[order.status] | titlecase) }}
+            {{ updatingOrderId === order.order_id ? '...' : '→ ' + next }}
           </button>
           <button class="btn btn-danger btn-sm" (click)="cancelOrder(order)"
                   [disabled]="updatingOrderId === order.order_id">
             Cancel Order
           </button>
         </div>
-        <div class="eo-final-badge" *ngIf="order.status === 'DELIVERED'">✓ Order Delivered</div>
+        <div class="eo-final-badge" *ngIf="order.status === 'DELIVERED'">✓ {{ isPickup(order) ? 'Collected by customer' : 'Order Delivered' }}</div>
         <div class="eo-final-badge cancelled" *ngIf="order.status === 'CANCELLED'">✕ Order Cancelled</div>
 
       </div>

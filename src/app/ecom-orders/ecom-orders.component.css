@@ -114,3 +114,19 @@
   .eo-two-col { grid-template-columns: 1fr; }
   .eo-card-mid { display: none; }
 }
+
+/* Delivery method + Delhivery */
+.eo-method { font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #e0f2fe; color: #075985; }
+.eo-method.pickup { background: #fef3c7; color: #92400e; }
+.eo-sub-row td { font-size: 0.8rem; color: #6b7280; }
+.eo-courier { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 14px; margin: 12px 0; background: #f9fafb; }
+.eo-courier h4 { margin: 0 0 8px; font-size: 0.85rem; }
+.eo-courier p { margin: 4px 0; font-size: 0.84rem; color: #374151; }
+.eo-courier-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
+.eo-courier-form label { display: flex; flex-direction: column; gap: 3px; font-size: 0.75rem; color: #6b7280; }
+.eo-input { padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.84rem; width: 140px; }
+.eo-plan { background: #fff; border: 1px dashed #d1d5db; border-radius: 6px; padding: 6px 10px; }
+.eo-muted { color: #6b7280 !important; font-size: 0.78rem !important; }
+.eo-warn { color: #b45309; font-weight: 600; }
+.eo-error { color: #b91c1c !important; font-weight: 600; }
+.eo-courier .eo-actions a.btn { text-decoration: none; display: inline-flex; align-items: center; }

@@ -20,7 +20,33 @@ export interface EcomOrder {
   customer_name: string | null;
   customer_email: string | null;
   customer_phone: string | null;
+  delivery_method: 'COURIER' | 'PICKUP' | null;
+  items_total: number | null;
+  delivery_charge: number | null;
+  ship_weight_grams: number | null;
+  courier: string | null;
+  awb: string | null;
+  courier_status: string | null;
+  courier_location: string | null;
+  courier_status_at: string | null;
+  expected_delivery: string | null;
+  courier_cost: number | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  tracking_url: string | null;
   items: EcomOrderItem[];
+}
+
+/** What Delhivery would be booked with (GET /api/ecom-orders/{id}/courier/plan). */
+export interface CourierPlan {
+  enabled: boolean;
+  contentsGrams: number;
+  cover: string;
+  covers: string[];
+  parcelGrams: number;
+  chargeableGrams: number;
+  estimatedCost: number | null;
+  chargedToCustomer: number | null;
 }
 
 export interface EcomOrderItem {
@@ -52,6 +78,13 @@ export class EcomOrdersComponent implements OnInit {
   expandedOrderId: number | null = null;
   updatingOrderId: number | null = null;
   editingNotes: { [orderId: number]: string } = {};
+
+  // Delhivery (courier orders)
+  plans: { [orderId: number]: CourierPlan } = {};
+  weightInput: { [orderId: number]: number | null } = {};
+  coverInput: { [orderId: number]: string } = {};
+  courierBusy: number | null = null;
+  courierError: { [orderId: number]: string } = {};
 
   readonly statuses: StatusFilter[] = ['ALL', 'PAID', 'PROCESSING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
   readonly nextStatus: { [s: string]: string } = {
@@ -105,6 +138,78 @@ export class EcomOrdersComponent implements OnInit {
 
   toggleExpand(orderId: number) {
     this.expandedOrderId = this.expandedOrderId === orderId ? null : orderId;
+    const order = this.orders.find(o => o.order_id === orderId);
+    if (this.expandedOrderId === orderId && order && this.canBook(order) && !this.plans[orderId]) this.loadPlan(order);
+  }
+
+  // ── Delhivery ───────────────────────────────────────────────────────────
+
+  isCourier(o: EcomOrder): boolean { return o.delivery_method === 'COURIER'; }
+  isPickup(o: EcomOrder): boolean { return o.delivery_method === 'PICKUP'; }
+
+  /** Paid courier order not shipped yet. */
+  canBook(o: EcomOrder): boolean {
+    return this.isCourier(o) && !o.awb && ['PAID', 'PROCESSING', 'READY'].includes(o.status);
+  }
+
+  /** The next-status button; courier orders are shipped with "Book Delhivery", pickup orders end with "Collected". */
+  nextLabel(o: EcomOrder): string | null {
+    const next = this.nextStatus[o.status];
+    if (!next) return null;
+    if (next === 'SHIPPED' && this.isCourier(o)) return null;
+    if (o.status === 'READY' && this.isPickup(o)) return 'Collected by customer';
+    if (o.status === 'SHIPPED' && this.isCourier(o) && o.awb) return null;   // Delhivery marks it delivered
+    return 'Mark as ' + next.charAt(0) + next.slice(1).toLowerCase();
+  }
+
+  label(o: EcomOrder): string {
+    if (o.status === 'READY' && this.isPickup(o)) return 'Ready for pickup';
+    if (o.status === 'DELIVERED' && this.isPickup(o)) return 'Collected';
+    return this.statusLabel[o.status] || o.status;
+  }
+
+  loadPlan(o: EcomOrder) {
+    const params: any = {};
+    const w = this.weightInput[o.order_id];
+    if (w) params['weight'] = w;
+    if (this.coverInput[o.order_id]) params['cover'] = this.coverInput[o.order_id];
+    this.courierError[o.order_id] = '';
+    this.http.get<CourierPlan>(`/api/ecom-orders/${o.order_id}/courier/plan`, { headers: this.headers(), params }).subscribe({
+      next: p => { this.plans[o.order_id] = p; if (!this.coverInput[o.order_id]) this.coverInput[o.order_id] = p.cover; },
+      error: err => { this.courierError[o.order_id] = err?.error?.error || 'Could not get the Delhivery estimate'; }
+    });
+  }
+
+  book(o: EcomOrder) {
+    const plan = this.plans[o.order_id];
+    if (!confirm(`Book Delhivery for order #${o.order_id}?\n\nParcel ≈ ${plan?.parcelGrams ?? '?'} g (${this.coverInput[o.order_id] || plan?.cover || 'auto'} cover) to ${o.delivery_pincode}.\nThe customer gets the tracking number on WhatsApp.`)) return;
+    this.courierBusy = o.order_id;
+    this.courierError[o.order_id] = '';
+    this.http.post(`/api/ecom-orders/${o.order_id}/courier/book`,
+      { weightGrams: this.weightInput[o.order_id] || null, cover: this.coverInput[o.order_id] || null },
+      { headers: this.headers() }).subscribe({
+      next: () => { this.courierBusy = null; delete this.plans[o.order_id]; this.load(); },
+      error: err => { this.courierBusy = null; this.courierError[o.order_id] = err?.error?.error || 'Booking failed'; }
+    });
+  }
+
+  printLabel(o: EcomOrder) {
+    this.courierBusy = o.order_id;
+    this.courierError[o.order_id] = '';
+    this.http.get<{ url: string }>(`/api/ecom-orders/${o.order_id}/courier/label`, { headers: this.headers() }).subscribe({
+      next: r => { this.courierBusy = null; window.open(r.url, '_blank'); },
+      error: err => { this.courierBusy = null; this.courierError[o.order_id] = err?.error?.error || 'Label not available'; }
+    });
+  }
+
+  cancelShipment(o: EcomOrder) {
+    if (!confirm(`Cancel the Delhivery shipment ${o.awb} for order #${o.order_id}?\nOnly possible before Delhivery picks it up. The order goes back to Ready.`)) return;
+    this.courierBusy = o.order_id;
+    this.courierError[o.order_id] = '';
+    this.http.post(`/api/ecom-orders/${o.order_id}/courier/cancel`, {}, { headers: this.headers() }).subscribe({
+      next: () => { this.courierBusy = null; this.load(); },
+      error: err => { this.courierBusy = null; this.courierError[o.order_id] = err?.error?.error || 'Could not cancel'; }
+    });
   }
 
   advanceStatus(order: EcomOrder) {
