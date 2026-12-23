@@ -97,6 +97,11 @@
             <span class="nav-icon">📸</span>
             <span class="nav-label">Ecom Coverage</span>
           </div>
+          <div class="nav-item sub" *ngIf="!isSales && !isEcom" [class.active]="activeMenu==='products' && activeSubMenu==='website-visitors'"
+               (click)="navigate('products','website-visitors')">
+            <span class="nav-icon">📈</span>
+            <span class="nav-label">Website Visitors</span>
+          </div>
         </div>
       </div>
 
@@ -350,6 +355,7 @@
     <app-product-media       *ngIf="activeSection==='media'"></app-product-media>
     <app-ai-config           *ngIf="activeSection==='ai-config'"></app-ai-config>
     <app-ecom-coverage       *ngIf="activeSection==='ecom-coverage'"></app-ecom-coverage>
+    <app-website-visitors    *ngIf="activeSection==='website-visitors'"></app-website-visitors>
     <app-purchase-list   *ngIf="activeSection==='purchases'"></app-purchase-list>
     <app-wholesale-products *ngIf="activeSection==='wholesale-products'"></app-wholesale-products>
     <app-wholesale-purchases *ngIf="activeSection==='wholesale-purchases'"></app-wholesale-purchases>

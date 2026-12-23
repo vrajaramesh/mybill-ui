@@ -22,6 +22,7 @@ import { CustomerChatsComponent } from './customer-chats/customer-chats.componen
 import { ChatInsightsComponent } from './chat-insights/chat-insights.component';
 import { AiConfigComponent } from './ai-config/ai-config.component';
 import { EcomCoverageComponent } from './ecom-coverage/ecom-coverage.component';
+import { WebsiteVisitorsComponent } from './website-visitors/website-visitors.component';
 import { HermesComponent } from './hermes/hermes.component';
 import { ExpensesComponent } from './expenses/expenses.component';
 import { AiInsightsComponent } from './ai-insights/ai-insights.component';
@@ -49,7 +50,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
     SettingsComponent, ProductCategoryComponent, ProductMediaComponent,
     LoginComponent, RegisterFirmComponent, SuperadminDashboardComponent,
     EcomOrdersComponent, BoutiqueOrdersComponent, AdLinksComponent, AdPerformanceComponent, DailyReportComponent, CollectionsComponent, CustomerChatsComponent, ChatInsightsComponent, AiConfigComponent, HermesComponent,
-    EcomCoverageComponent, ExpensesComponent, AiInsightsComponent, WholesaleProductsComponent, WholesaleCustomersComponent, WholesaleSettingsComponent, WholesaleQuotationsComponent, WholesaleSalesDocumentsComponent, WholesaleStockComponent, WholesaleInstagramComponent, WholesaleAssistantComponent, WholesalePurchasesComponent,
+    EcomCoverageComponent, WebsiteVisitorsComponent, ExpensesComponent, AiInsightsComponent, WholesaleProductsComponent, WholesaleCustomersComponent, WholesaleSettingsComponent, WholesaleQuotationsComponent, WholesaleSalesDocumentsComponent, WholesaleStockComponent, WholesaleInstagramComponent, WholesaleAssistantComponent, WholesalePurchasesComponent,
     FormsModule, CommonModule
   ],
   templateUrl: './app.component.html',
@@ -213,6 +214,7 @@ export class AppComponent implements OnInit, OnDestroy {
       if (this.activeSubMenu === 'media')        return 'media';
       if (this.activeSubMenu === 'ai-config')    return 'ai-config';
       if (this.activeSubMenu === 'ecom-coverage') return 'ecom-coverage';
+      if (this.activeSubMenu === 'website-visitors') return 'website-visitors';
       return 'products';
     }
     if (this.activeMenu === 'reports') {

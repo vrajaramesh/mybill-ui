@@ -1,0 +1,127 @@
+<div class="wv viz-root">
+  <div class="wv-head">
+    <div>
+      <h2 class="wv-title">Website Visitors</h2>
+      <p class="wv-sub" *ngIf="report">
+        {{ report.site }} · {{ short(report.from) }} – {{ long(report.to) }} · from the website's server logs
+      </p>
+    </div>
+    <div class="wv-controls">
+      <div class="wv-seg" role="tablist">
+        <button *ngFor="let p of periods" role="tab" [class.active]="period === p.key"
+                [attr.aria-selected]="period === p.key" (click)="choose(p.key)">{{ p.label }}</button>
+      </div>
+      <button class="wv-refresh" (click)="load(true)" [disabled]="loading" title="Read the latest logs">
+        {{ loading ? 'Loading…' : '↻ Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="wv-error" *ngIf="error">{{ error }}</div>
+  <div class="wv-loading" *ngIf="loading && !report">Reading the website logs… (takes a few seconds)</div>
+
+  <ng-container *ngIf="report as r">
+    <p class="wv-note" *ngIf="r.note">{{ r.note }}</p>
+
+    <div class="wv-tiles" [class.dim]="loading">
+      <div class="wv-tile"><div class="t-label">Visitors</div><div class="t-num">{{ r.visitors }}</div><div class="t-sub">unique internet addresses</div></div>
+      <div class="wv-tile"><div class="t-label">Page loads</div><div class="t-num">{{ r.pageLoads }}</div><div class="t-sub">shop page opened</div></div>
+      <div class="wv-tile"><div class="t-label">Per day</div><div class="t-num">{{ r.avgVisitorsPerDay | number:'1.1-1' }}</div><div class="t-sub">average visitors</div></div>
+      <div class="wv-tile"><div class="t-label">Added to cart</div><div class="t-num">{{ cartRate }}</div><div class="t-sub">of visitors</div></div>
+    </div>
+
+    <section class="wv-card" [class.dim]="loading">
+      <h3>Visitors per day
+        <span class="wv-best" *ngIf="r.bestDay && r.bestDay.visitors > 0">best: {{ long(r.bestDay.date) }} ({{ r.bestDay.visitors }})</span>
+      </h3>
+      <svg class="wv-chart" [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img"
+           [attr.aria-label]="'Unique visitors per day, ' + r.period">
+        <g *ngFor="let t of ticks">
+          <line [attr.x1]="L" [attr.x2]="W - 8" [attr.y1]="t.y" [attr.y2]="t.y" class="grid"/>
+          <text [attr.x]="L - 6" [attr.y]="t.y + 4" class="tick" text-anchor="end">{{ t.v }}</text>
+        </g>
+        <g *ngFor="let b of bars">
+          <path *ngIf="b.path" [attr.d]="b.path" class="bar"/>
+          <rect class="hit" [attr.x]="b.hitX" [attr.y]="T" [attr.width]="b.hitW" [attr.height]="H - B - T" tabindex="0"
+                (mousemove)="showTip(b, $event)" (mouseleave)="hideTip()" (focus)="showTip(b, $event)" (blur)="hideTip()"/>
+          <text *ngIf="b.label" [attr.x]="b.x + b.w / 2" [attr.y]="H - 8" class="tick" text-anchor="middle">{{ b.label }}</text>
+        </g>
+        <line [attr.x1]="L" [attr.x2]="W - 8" [attr.y1]="baseY" [attr.y2]="baseY" class="axis"/>
+      </svg>
+      <button class="wv-link" (click)="showTable = !showTable">{{ showTable ? 'Hide table' : 'Show as a table' }}</button>
+      <table class="wv-table" *ngIf="showTable">
+        <thead><tr><th>Day</th><th class="num">Visitors</th><th class="num">Page loads</th></tr></thead>
+        <tbody><tr *ngFor="let d of dailyDesc"><td>{{ long(d.date) }}</td><td class="num">{{ d.visitors }}</td><td class="num">{{ d.pageLoads }}</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="wv-card" [class.dim]="loading">
+      <h3>How far visitors got</h3>
+      <table class="wv-table">
+        <thead><tr><th>Step</th><th class="num">Visitors</th><th>Of all visitors</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let f of r.funnel">
+            <td>{{ f.step }}</td><td class="num">{{ f.visitors }}</td>
+            <td class="share"><span class="meter"><span [style.width.%]="width(f.visitors, r.visitors)"></span></span>{{ pct(f.visitors, r.visitors, 1) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="wv-grid2" [class.dim]="loading">
+      <section class="wv-card">
+        <h3>Where visitors came from</h3>
+        <table class="wv-table">
+          <thead><tr><th></th><th class="num">Visitors</th><th>Share</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of r.sources.slice(0, 8)">
+              <td>{{ s.name }}</td><td class="num">{{ s.count }}</td>
+              <td class="share"><span class="meter"><span [style.width.%]="width(s.count, total(r.sources))"></span></span>{{ pct(s.count, total(r.sources)) }}</td>
+            </tr>
+            <tr *ngIf="!r.sources.length"><td colspan="3" class="muted">No visits</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="wv-card">
+        <h3>What they opened first</h3>
+        <table class="wv-table">
+          <thead><tr><th></th><th class="num">Page loads</th><th>Share</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of r.landing">
+              <td>{{ s.name }}</td><td class="num">{{ s.count }}</td>
+              <td class="share"><span class="meter"><span [style.width.%]="width(s.count, total(r.landing))"></span></span>{{ pct(s.count, total(r.landing)) }}</td>
+            </tr>
+            <tr *ngIf="!r.landing.length"><td colspan="3" class="muted">No visits</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="wv-grid2" [class.dim]="loading">
+      <section class="wv-card">
+        <h3>Device</h3>
+        <table class="wv-table">
+          <thead><tr><th></th><th class="num">Page loads</th><th>Share</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of r.devices">
+              <td>{{ s.name }}</td><td class="num">{{ s.count }}</td>
+              <td class="share"><span class="meter"><span [style.width.%]="width(s.count, total(r.devices))"></span></span>{{ pct(s.count, total(r.devices)) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="wv-card">
+        <h3>About these numbers</h3>
+        <p class="wv-about">
+          A visitor is one internet address, so a family or office on one Wi-Fi counts once, and a phone that moves between
+          networks can count more than once. Your own and your staff's visits are included. Left out:
+          {{ r.botsLeftOut }} page loads by bots and link previews, {{ r.spamLeftOut }} by referrer spam. Opening products
+          inside the shop isn't a page load, so only shared links show under "What they opened first". Logs are kept for
+          30 days.
+        </p>
+      </section>
+    </div>
+  </ng-container>
+
+  <div class="wv-tip" *ngIf="tip" [style.left.px]="tip.x" [style.top.px]="tip.y" role="tooltip">{{ tip.text }}</div>
+</div>
